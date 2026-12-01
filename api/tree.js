@@ -50,7 +50,7 @@ function sanitizeConfig(c) {
   if (!c || typeof c !== 'object') return o;
   for (const [k, n] of Object.entries(STR)) if (typeof c[k] === 'string') o[k] = clean(c[k], n);
   if (typeof c.shareText === 'string') o.shareText = c.shareText.replace(/[\u0000-\u0009\u000B-\u001F\u007F<>]/g, '').trim().slice(0, 1000);
-  for (const k of ['open', 'moderate', 'showBadge', 'onePerPerson']) if (typeof c[k] === 'boolean') o[k] = c[k];
+  for (const k of ['open', 'moderate', 'showBadge', 'onePerPerson', 'leavesOff']) if (typeof c[k] === 'boolean') o[k] = c[k];
   if (c.scene === 'day' || c.scene === 'dusk') o.scene = c.scene;
   if (Number.isFinite(+c.maxWord)) o.maxWord = Math.max(5, Math.min(40, Math.round(+c.maxWord)));
   if (Array.isArray(c.suggestions)) o.suggestions = c.suggestions.map((s) => clean(s, 24)).filter(Boolean).slice(0, 30);
@@ -58,6 +58,7 @@ function sanitizeConfig(c) {
     const p = c.palette.filter((x) => x && HEX.test(x.c || '')).slice(0, 16).map((x) => ({ n: clean(x.n, 30) || x.c, c: x.c }));
     if (p.length) o.palette = p;
   }
+  if (Array.isArray(c.leafGone)) o.leafGone = [...new Set(c.leafGone.map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < 5000))].slice(0, 5000);
   if (Array.isArray(c.fruits)) o.fruits = c.fruits.filter((f) => Array.isArray(f) && Number.isFinite(+f[0]) && Number.isFinite(+f[1])).slice(0, 400)
     .map((f) => [Math.round(Math.max(0, Math.min(1600, +f[0]))), Math.round(Math.max(0, Math.min(1200, +f[1])))]);
   for (const k of ['logoLeft', 'logoRight']) {
@@ -99,7 +100,7 @@ async function adminState(res) {
     getSetting('ver'), getSetting('config'),
     sql`SELECT id, name, word, color, status, created_at FROM gptw_posts ORDER BY id`
   ]);
-  return res.json({ ok: true, v: Number(v), config: config || {}, posts: rows.map((r) => ({ id: r.id, name: r.name, word: r.word, color: r.color, status: r.status, created: new Date(r.created_at).toISOString() })) });
+  return res.json({ ok: true, api: 2, v: Number(v), config: config || {}, posts: rows.map((r) => ({ id: r.id, name: r.name, word: r.word, color: r.color, status: r.status, created: new Date(r.created_at).toISOString() })) });
 }
 const ids = (a) => (Array.isArray(a) ? a : []).map(Number).filter(Number.isInteger).slice(0, 5000);
 
@@ -110,9 +111,9 @@ export default async function handler(req, res) {
     await init();
     if (req.method === 'GET') {
       const ver = Number(await getSetting('ver')) || 1;
-      if (Number(req.query?.v) === ver) return res.json({ v: ver, same: true });
+      if (Number(req.query?.v) === ver) return res.json({ api: 2, v: ver, same: true });
       const [config, rows] = await Promise.all([getSetting('config'), sql`SELECT id, name, word, color FROM gptw_posts WHERE status = 'approved' ORDER BY id`]);
-      return res.json({ v: ver, config: config || {}, posts: rows.map((r) => [r.id, r.name, r.word, r.color]) });
+      return res.json({ api: 2, v: ver, config: config || {}, posts: rows.map((r) => [r.id, r.name, r.word, r.color]) });
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
     let b = req.body || {};
