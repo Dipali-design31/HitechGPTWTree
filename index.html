@@ -604,37 +604,40 @@ function crown(minCount){
     cur=best;}
   CROWN={list:order,area:m*g*g};return CROWN;
 }
-// Clean canopy: hands sit on an even honeycomb grid shaped like a dome over the branches.
-// The grid size follows the number of hands, and hands fill it in a spread-out order,
-// so a few hands are spaced around the whole tree and every new hand makes it look fuller.
-const DOME={x:800,y:720,rx:700,ry:585,cut:865};
-const inDome=(x,y)=>{const u=(x-DOME.x)/DOME.rx,v=(y-DOME.y)/DOME.ry;return u*u+v*v<=1&&y<=DOME.cut-85*Math.exp(-Math.pow((x-DOME.x)/240,2));};
-let DOMECACHE={C:0};
-function domeSpots(C){
-  if(DOMECACHE.C===C)return DOMECACHE;
-  const grid=d=>{const out=[],h=d*Math.sqrt(3)/2;let row=0;
-    for(let y=DOME.cut;y>=DOME.y-DOME.ry;y-=h,row++)for(let x=DOME.x-DOME.rx+(row%2?d/2:0);x<=DOME.x+DOME.rx;x+=d)if(inDome(x,y))out.push([x,y]);return out;};
-  let lo=4,hi=400;for(let k=0;k<30;k++){const mid=(lo+hi)/2;if(grid(mid).length>=C)lo=mid;else hi=mid;}
-  const d=lo,list=grid(d),m=list.length,dist=new Float64Array(m).fill(Infinity),order=[];
-  // spread-out fill order, starting at the top centre of the canopy
-  let cur=0,b0=Infinity;for(let i=0;i<m;i++){const q=Math.hypot(list[i][0]-DOME.x,list[i][1]-(DOME.y-DOME.ry*.55));if(q<b0){b0=q;cur=i;}}
-  for(let k=0;k<m&&cur>=0;k++){order.push(list[cur]);dist[cur]=-1;const [cx,cy]=list[cur];let best=-1,bd=-1;
-    for(let i=0;i<m;i++){if(dist[i]<0)continue;const dx=list[i][0]-cx,dy=list[i][1]-cy,q=dx*dx+dy*dy;if(q<dist[i])dist[i]=q;if(dist[i]>bd){bd=dist[i];best=i;}}
-    cur=best;}
-  DOMECACHE={C,d,list:order};return DOMECACHE;
+// Natural canopy: an irregular, cloud-like crown over the branches (not a perfect dome).
+// Hand spots are scattered with "best candidate" sampling: every new spot is the best of several random
+// tries, so hands look naturally scattered, never stacked in rows, and each new hand fills a gap.
+// A hand's spot never changes as more hands are added.
+const CLOUDS=[[800,375,230],[580,405,215],[1020,405,215],[400,525,185],[1200,525,185],[640,565,225],[960,565,225],[800,525,245],[480,325,140],[1120,325,140],[280,665,130],[1320,665,130],[800,260,120]];
+const inCrown=(x,y)=>{if(y>860)return false;for(const c of CLOUDS){const dx=x-c[0],dy=y-c[1];if(dx*dx+dy*dy<c[2]*c[2])return true;}return false;};
+const CROWNB={x0:140,x1:1460,y0:130,y1:860};
+const SC={pts:[],r:rng(20261118)};
+function scatter(n){
+  const P=SC.pts,r=SC.r,K=14;
+  while(P.length<n){
+    let best=null,bd=-1;
+    for(let k=0;k<K;k++){
+      let x,y,t=0;do{x=CROWNB.x0+r()*(CROWNB.x1-CROWNB.x0);y=CROWNB.y0+r()*(CROWNB.y1-CROWNB.y0);t++;}while(!inCrown(x,y)&&t<200);
+      let md=Infinity;for(let i=0;i<P.length;i++){const dx=P[i][0]-x,dy=P[i][1]-y,d=dx*dx+dy*dy;if(d<md){md=d;if(md<bd)break;}}
+      if(md>bd){bd=md;best=[x,y,r(),r(),r()];}
+    }
+    P.push(best);
+  }
+  return P;
 }
+const CROWN_AREA=(()=>{let c=0,t=0;const r=rng(5);for(let i=0;i<20000;i++){const x=CROWNB.x0+r()*(CROWNB.x1-CROWNB.x0),y=CROWNB.y0+r()*(CROWNB.y1-CROWNB.y0);t++;if(inCrown(x,y))c++;}return c/t*(CROWNB.x1-CROWNB.x0)*(CROWNB.y1-CROWNB.y0);})();
 function relayout(){
   const n=S.posts.length;let C=30;while(C<n)C=Math.ceil(C*1.1);
-  const dm=domeSpots(C),s=Math.min(125,dm.d*1.4);
+  const P=scatter(Math.max(n,1)),s=Math.min(125,Math.sqrt(CROWN_AREA/C)*1.55);
   const items=S.posts.map((p,i)=>{
-    const [x,y0]=dm.list[i%dm.list.length],y=Math.max(y0,125+s*.45); // big hands stay on the tree, not above it
+    const [x,y,ra,rb,rc]=P[i];
     const hs=hash(p.id+':'+p.name);
-    // fingers point outwards from the trunk, like the standee, with only a small tilt
-    const dx=x-800,dy=y-1050,L=Math.hypot(dx,dy)||1;const rot=Math.atan2(dy/L,dx/L)+Math.PI/2+((hs%1000)/1000-.5)*.22;
-    const mir=(hs>>4)&1?-1:1;
-    const off=(q)=>[x+s*(q.x*mir*Math.cos(rot)-q.y*Math.sin(rot)),y+s*(q.x*mir*Math.sin(rot)+q.y*Math.cos(rot))];
+    // mostly upright, leaning outwards a little, each one at its own angle, like real hand prints
+    const out=Math.atan2(y-1000,x-800)+Math.PI/2;const rot=out*.55+(ra-.5)*.9;
+    const mir=(hs>>4)&1?-1:1,k=.88+rb*.24;
+    const off=(q)=>[x+s*k*(q.x*mir*Math.cos(rot)-q.y*Math.sin(rot)),y+s*k*(q.x*mir*Math.sin(rot)+q.y*Math.cos(rot))];
     const [tx,ty]=off(PALM),[nx,ny]=off(FNAME);
-    return {p,x,y,rot,mir,tx,ty,nx,ny,i};
+    return {p,x,y,rot,mir,k,tx,ty,nx,ny,i};
   });
   S.layout={s,items,byId:new Map(items.map(it=>[it.p.id,it]))};
 }
@@ -710,29 +713,29 @@ function drawScene(ctx,o){
   if(!cfg.leavesOff){const gone=leafGoneSet(),lk=leafK();for(let i=0;i<LEAVES.length;i++){if(gone.has(i))continue;const f=LEAVES[i],sc=clamp((grow-f.g)/.12,0,1);if(sc>0)drawLeaf(ctx,f,easeOut(sc)*lk);}}
   ctx.restore();
   const L=S.layout;if(!L)return;
-  const n=L.items.length,shown=o.shown==null?Infinity:o.shown,win=o.win||Math.max(1,n*.06),scales=new Array(n).fill(0),alphas=new Array(n).fill(1),Hh=L.s*1.1,Wh=Hh*HAR;
+  const n=L.items.length,shown=o.shown==null?Infinity:o.shown,win=o.win||Math.max(1,n*.06),scales=new Array(n).fill(0),alphas=new Array(n).fill(1),dys=new Array(n).fill(0),Hh=L.s*1.1,Wh=Hh*HAR;
   const hlIt=S.hl&&L.byId.get(S.hl.id),order=[];for(let i=0;i<n;i++)if(L.items[i]!==hlIt)order.push(i);if(hlIt)order.push(hlIt.i);
   for(const i of order){
-    const it=L.items[i];let sc=1,al=1;
+    const it=L.items[i];let sc=1,al=1,dr=0,dy=0;
     if(shown!==Infinity){
-      if(o.paste){const pp=clamp((shown-i)/win,0,1);if(pp<=0)continue;sc=1+.9*Math.pow(1-pp,2);al=Math.min(1,pp*2.2);}
+      if(o.paste){const pp=clamp((shown-i)/win,0,1);if(pp<=0)continue;const q=Math.pow(1-pp,2);sc=1+.7*q;al=Math.min(1,pp*2.2);dr=q*(it.mir>0?.45:-.45);dy=-q*L.s*.5;}
       else sc=easeBack(clamp((shown-i)/win,0,1));
     }
     const pt=S.pops.get(it.p.id);if(pt!=null){const t=(now-pt)/650;if(t>=1)S.pops.delete(it.p.id);else sc*=easeBack(clamp(t,0,1));}
-    scales[i]=sc;alphas[i]=al;if(sc<=.01)continue;
-    ctx.save();ctx.globalAlpha=al;ctx.translate(it.x,it.y);ctx.rotate(it.rot);ctx.scale(it.mir*sc,sc);
+    scales[i]=sc;alphas[i]=al;dys[i]=dy;if(sc<=.01)continue;
+    const ks=sc*(it.k||1);ctx.save();ctx.globalAlpha=al;ctx.translate(it.x,it.y+dy);ctx.rotate(it.rot+dr);ctx.scale(it.mir*ks,ks);
     ctx.drawImage(tinted(it.p.color),-Wh/2,-Hh/2,Wh,Hh);
     ctx.restore();
   }
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
   for(let i=0;i<n;i++){
     const it=L.items[i],sc=scales[i];if(sc<.6)continue;ctx.globalAlpha=alphas[i];
-    const fs=wordFont(it.p,L.s)*Math.min(sc,1.15);if(fs*vs<2.5)continue;
+    const fs=wordFont(it.p,L.s)*Math.min(sc,1.15)*(it.k||1);if(fs*vs<2.5)continue;
     const col=ink(it.p.color),dark=col==='#FFFFFF',sh=shade(it.p.color,-.5);
     const txt=(t,f,x,y)=>{ctx.font=f;if(dark){ctx.lineWidth=fs*.22;ctx.strokeStyle=sh;ctx.strokeText(t,x,y);}else{ctx.lineWidth=fs*.2;ctx.strokeStyle='rgba(255,255,255,.75)';ctx.strokeText(t,x,y);}ctx.fillStyle=col;ctx.fillText(t,x,y);};
-    txt(it.p.word,`800 ${fs}px ${SANS}`,it.x+(it.tx-it.x)*sc,it.y+(it.ty-it.y)*sc);
+    txt(it.p.word,`800 ${fs}px ${SANS}`,it.x+(it.tx-it.x)*sc,it.y+dys[i]+(it.ty-it.y)*sc);
     const fn=firstName(it.p.name),nfs=Math.min(fs*.62,L.s*.075);
-    if(fn&&nfs*vs>=2.5)txt(fn,`700 ${nfs}px ${SANS}`,it.x+(it.nx-it.x)*sc,it.y+(it.ny-it.y)*sc);
+    if(fn&&nfs*vs>=2.5)txt(fn,`700 ${nfs}px ${SANS}`,it.x+(it.nx-it.x)*sc,it.y+dys[i]+(it.ny-it.y)*sc);
   }
   ctx.globalAlpha=1;
   if(S.hl&&!o.export){const it=L.byId.get(S.hl.id);if(it){const t=(now-S.hl.t)/1000;if(t>5)S.hl=null;else if(t>0){
@@ -1101,7 +1104,7 @@ $('#nGo').onclick=async()=>{const name=$('#nName').value.trim(),word=$('#nWord')
 
 /* fruits */
 function freeSpot(taken){
-  const L=domeSpots(160).list;
+  const L=scatter(300);
   for(let t=0;t<200;t++){const p=L[Math.floor(Math.random()*L.length)],x=Math.round(p[0]),y=Math.round(p[1]);
     if(taken.every(f=>Math.hypot(f[0]-x,f[1]-y)>(t<120?85:50)))return [x,y];}
   const p=L[Math.floor(Math.random()*L.length)];return [Math.round(p[0]),Math.round(p[1])];
