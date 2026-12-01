@@ -38,7 +38,7 @@ button{cursor:pointer}
 .card{position:absolute;top:0;left:clamp(14px,2.4vw,34px);width:clamp(84px,8.4vw,118px);height:auto;z-index:3;filter:drop-shadow(0 6px 10px rgba(0,0,0,.08));transition:opacity .3s}
 .head{position:absolute;top:clamp(14px,2.6vh,28px);left:0;right:0;text-align:center;padding:0 clamp(110px,12vw,170px);pointer-events:none;z-index:2;transition:opacity .3s}
 .head h1{margin:0;font-family:var(--head);font-weight:900;color:var(--navy);font-size:clamp(28px,4.1vw,62px);line-height:1.02;letter-spacing:-.025em}
-.head .script{margin:.08em 0 0;font-family:var(--script);color:var(--red);font-size:clamp(26px,3.3vw,50px);line-height:1;font-weight:400}
+.head .script{margin:.04em 0 0;padding:.06em .45em .12em;font-family:var(--script);color:var(--red);font-size:clamp(26px,3.3vw,50px);line-height:1.12;font-weight:400;overflow:visible}
 #stage.zoomed .head,#stage.zoomed .card{opacity:0;pointer-events:none}
 
 .tools{position:absolute;right:14px;bottom:16px;display:flex;flex-direction:column;gap:6px;z-index:4}
@@ -143,6 +143,10 @@ textarea.in{height:auto;min-height:70px;padding:10px 13px;resize:vertical}
 .li-tip{margin:0;font-size:12px;color:rgba(255,255,255,.72);max-width:300px;text-align:left;line-height:1.35}
 @media (max-height:820px) and (min-width:900px){.pvh{width:70px;height:85px}.preview{padding:6px 12px}.fbox{gap:10px}.pbody{gap:10px}.pbody h2{font-size:23px}.in{height:40px}.sw{height:48px}.sw .hand{width:28px;height:34px}.sitefoot{padding:9px 20px}}
 @media (max-width:899px){.li-tip{text-align:center}.sitefoot{padding:18px 16px 22px}.sitefoot .arrow{transform:rotate(90deg)}}
+body.textedit .head{pointer-events:auto;z-index:8}
+body.textedit #stage.zoomed .head{opacity:1}
+[contenteditable=true]{outline:2px dashed #5C9BD0;outline-offset:4px;border-radius:6px;cursor:text;background:rgba(92,155,208,.08)}
+[contenteditable=true]:focus{outline-style:solid;background:rgba(92,155,208,.14)}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;background:var(--navy);color:#fff;padding:12px 18px;border-radius:14px;font-size:14.5px;font-weight:600;max-width:calc(100% - 32px);box-shadow:0 12px 30px rgba(0,33,113,.35);transition:opacity .25s,transform .25s;z-index:90;pointer-events:none;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast.bad{background:#B3000B}
@@ -206,7 +210,8 @@ details summary{cursor:pointer;font-weight:700;font-size:14.5px;padding:6px 0;co
   body{display:block}
   .app{display:block;height:auto}
   #stage{height:clamp(420px,calc(80vw + 150px),78svh)}
-  .head{padding:0 12px 0 clamp(92px,24vw,120px);text-align:left}
+  .head{padding:0 12px 0 clamp(100px,27vw,128px);text-align:left}
+  .head .script{padding-left:.2em}
   .head h1{font-size:clamp(24px,7.4vw,40px)}
   .head .script{font-size:clamp(24px,7vw,38px)}
   .card{width:clamp(66px,17vw,90px);left:12px}
@@ -240,7 +245,8 @@ details summary{cursor:pointer;font-weight:700;font-size:14.5px;padding:6px 0;co
     <ul id="sres"></ul>
   </div>
   <button class="mcta" id="mcta"><span class="hand" style="--c:#fff" aria-hidden="true"></span><span>Add your hand</span></button>
-  <div class="abanner" id="abanner" hidden><span id="abText">Admin mode: tap a hand, apple or leaf to edit it</span><button id="abBtn">Settings</button><button id="abExit">Exit</button></div>
+  <div class="abanner" id="abanner" hidden><span id="abText">Admin mode: tap a hand, apple or leaf to edit it</span><button id="abEdit">Edit text</button><button id="abBtn">Settings</button><button id="abExit">Exit</button></div>
+  <div class="abanner" id="edBar" hidden style="z-index:9"><span>Click any text with a dotted line to change it</span><button id="edSave">Save text</button><button id="edCancel" style="background:#fff;color:#002171">Cancel</button></div>
   <div id="tip" hidden></div>
 </main>
 
@@ -344,6 +350,7 @@ details summary{cursor:pointer;font-weight:700;font-size:14.5px;padding:6px 0;co
     </section>
 
     <section data-panel="text" hidden>
+      <p class="hint">Tip: you can also click <b>Edit text</b> in the admin bar on the page and type straight onto the headline, the question, the button and the footer.</p>
       <label class="fld"><span>Headline</span><input class="in" data-k="title" maxlength="120"></label>
       <label class="fld"><span>Script line under the headline</span><input class="in" data-k="subtitle" maxlength="200"></label>
       <label class="fld"><span>Question at the top of the form</span><input class="in" data-k="question" maxlength="160"></label>
@@ -1005,6 +1012,26 @@ function checkAdded(){let id=null;try{id=+localStorage.getItem('gptw-added')||nu
   if(id&&S.layout&&S.layout.byId.has(id)&&$('#done').hidden){S.lastId=id;showDone('You have already added your hand to the tree. Thank you!',true);}}
 $('#doneFind').onclick=()=>{const it=S.layout.byId.get(S.lastId);if(it){if(innerWidth<900)stage.scrollIntoView({behavior:RM?'auto':'smooth'});zoomToItem(it);}};
 
+/* ---------- edit the write-up on the page ---------- */
+const ED=[['#title','title',120],['#subtitle','subtitle',200],['#formH','question',160],['#addGoT','submit',60],['#footLine','footLine',120],['#footTag','footTag',40]];
+function textEdit(on){
+  document.body.classList.toggle('textedit',on);$('#edBar').hidden=!on;$('#abanner').hidden=on||!S.pw;
+  if(on){if(S.placing)setPlacing(false);if(S.leafMode)setLeafMode(false);hideTip(true);drawer.classList.remove('open');$('#done').hidden=true;$('#fbox').hidden=false;}
+  for(const [sel] of ED){const e=$(sel);if(on){e.setAttribute('contenteditable','true');e.spellcheck=true;}else e.removeAttribute('contenteditable');}
+  if(on)$('#title').focus();
+}
+ED.forEach(([sel])=>{const e=$(sel);
+  e.addEventListener('keydown',ev=>{if(e.isContentEditable&&ev.key==='Enter'){ev.preventDefault();e.blur();}});
+  e.addEventListener('paste',ev=>{if(!e.isContentEditable)return;ev.preventDefault();const t=(ev.clipboardData||window.clipboardData).getData('text').replace(/\s+/g,' ');document.execCommand('insertText',false,t);});
+});
+$('#addGo').addEventListener('click',ev=>{if(document.body.classList.contains('textedit')){ev.stopImmediatePropagation();}},true);
+$('#abEdit').onclick=()=>textEdit(true);
+$('#edCancel').onclick=()=>{textEdit(false);applyConfig();};
+$('#edSave').onclick=async()=>{
+  const o={};for(const [sel,k,n] of ED){const v=clean($(sel).textContent,n);o[k]=v||DEF[k];}
+  textEdit(false);await saveConfig(o,'Text saved.');
+};
+
 /* ---------- share on LinkedIn ---------- */
 $('#liBtn').onclick=async()=>{
   const text=S.config.shareText||DEF.shareText;
@@ -1025,7 +1052,7 @@ async function login(){
   if(j.error){S.pw=null;$('#pwErr').textContent=j.error;return;}
   pwDlg.close();$('#gear').classList.add('on');$('#abanner').hidden=false;applyAdmin(j);openDrawer('posts');
 }
-function exitAdmin(){S.pw=null;S.all=[];S.editId=null;setPlacing(false);setLeafMode(false);$('#gear').classList.remove('on');$('#abanner').hidden=true;drawer.classList.remove('open');hideTip(true);Store.get(0).then(d=>applyPublic(d,false));toast('You have left admin mode.');}
+function exitAdmin(){if(document.body.classList.contains('textedit')){textEdit(false);applyConfig();}S.pw=null;S.all=[];S.editId=null;setPlacing(false);setLeafMode(false);$('#gear').classList.remove('on');$('#abanner').hidden=true;drawer.classList.remove('open');hideTip(true);Store.get(0).then(d=>applyPublic(d,false));toast('You have left admin mode.');}
 function openDrawer(tab){if(tab)selectTab(tab);drawer.classList.add('open');renderAdmin();}
 $('#aClose').onclick=()=>drawer.classList.remove('open');
 $('#aExit').onclick=exitAdmin;$('#abExit').onclick=exitAdmin;
@@ -1210,12 +1237,14 @@ function headerArt(card,VS){ // badge + "Great Place to Work." + script line, dr
   const K=2,ch=230*K,cw=card.naturalWidth?ch*card.naturalWidth/card.naturalHeight:0,m=measureCtx;
   const tf=`900 ${100*K}px ${HEAD}`,sf=`${92*K}px ${SCRIPT}`;
   const T1=VS.title||S.config.title,T2=VS.subtitle||S.config.subtitle;
-  m.font=tf;const tw=m.measureText(T1).width;m.font=sf;const sw=m.measureText(T2).width;
-  const textW=Math.max(tw,sw),gap=44*K,c=document.createElement('canvas');c.width=Math.ceil(cw+gap+textW+20*K);c.height=Math.ceil(ch);
+  const box=(f,t)=>{m.font=f;const q=m.measureText(t);const l=Math.max(q.actualBoundingBoxLeft||0,0),r=Math.max(q.actualBoundingBoxRight||q.width,q.width);return {l,r,w:l+r,up:q.actualBoundingBoxAscent||0,dn:q.actualBoundingBoxDescent||0};};
+  const b1=box(tf,T1),b2=box(sf,T2),pad=24*K,gap=44*K,textW=Math.max(b1.w,b2.w);
+  const y1=Math.max(118*K,b1.up+pad*.5),y2=y1+90*K,h=Math.ceil(Math.max(ch,y2+b2.dn+pad));
+  const c=document.createElement('canvas');c.width=Math.ceil(cw+gap+textW+pad*2);c.height=h;
   const x=c.getContext('2d');if(cw)x.drawImage(card,0,0,cw,ch);
-  const tx=cw+gap+textW/2;x.textAlign='center';x.textBaseline='alphabetic';
-  x.font=tf;x.fillStyle='#002171';x.fillText(T1,tx,118*K);
-  x.font=sf;x.fillStyle='#F81028';x.fillText(T2,tx,208*K);
+  const cx=cw+gap+pad+textW/2;x.textAlign='left';x.textBaseline='alphabetic';
+  x.font=tf;x.fillStyle='#002171';x.fillText(T1,cx-(b1.r-b1.l)/2,y1);
+  x.font=sf;x.fillStyle='#F81028';x.fillText(T2,cx-(b2.r-b2.l)/2,y2);
   return c;
 }
 function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
@@ -1233,7 +1262,7 @@ function makeVideo(D,A,G,VS){
     return [spot+m*(aa*v+(1-aa)*Math.pow(v,q)),m*(aa+(1-aa)*q*Math.pow(v,q-1))/Rd];
   };
   // layout of the frame (1920 x 1080 units)
-  const W=1920,H=1080,LW=W*.8,LH=LW*G.height/G.width,HC=H*.44,FH=150,FW=FH*G.width/G.height,FY=20+FH/2,TOP=FH+40;
+  const W=1920,H=1080,LW=W*.78,LH=LW*G.height/G.width,HC=H*.44,FH=150,FW=FH*G.width/G.height,FY=20+FH/2,TOP=FH+40;
   const s0=Math.min(W/BB.w,(H-TOP)/BB.h)*.98,BBc=[BB.x+BB.w/2,BB.y+BB.h/2],areaCy=H-BB.h*s0/2;
   const Zs=L?Math.max(1,250/(L.s*1.1*s0)):1;
   const dust=[...Array(28)].map((_,i)=>({a:i/28*Math.PI*2+Math.sin(i*7)*.2,d:.9+((i*37)%10)/30,r:4+(i%4)*2}));
@@ -1258,7 +1287,7 @@ function makeVideo(D,A,G,VS){
     }
     // ----- header: stamp, settle, move to the top -----
     let hw,hx=W/2,hy,ha=1,sh=0,e=0;
-    if(T<.55){const p=Math.pow(T/.55,3);hw=LW*lerp(2.6,1,p);hy=HC;ha=Math.min(1,T/.22);}
+    if(T<.55){const p=Math.pow(T/.55,3);hw=LW*lerp(1.22,1,p);hy=HC;ha=Math.min(1,T/.3);}
     else if(T<tHold){hw=LW;hy=HC;const ts=T-.55;sh=Math.sin(ts*55)*14*Math.exp(-ts*9);}
     else{e=inOut((T-tHold)/tMove);hw=lerp(LW,FW,e);hy=lerp(HC,FY,e);}
     const hh=hw*G.height/G.width;
